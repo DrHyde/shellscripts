@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+
+for latest in $(
+    curl -s https://www.cpan.org/src/5.0/            \
+        | grep -oE 'perl-5\.[0-9]+\.[0-9]+\.tar\.gz' \
+        | sed -E 's/^perl-//; s/\.tar\.gz$//'        \
+        | sort -Vu                                   \
+        | awk -F. '
+            $2 % 2 == 0 { latest[$2] = $0 }
+            END { for (m in latest) print latest[m] }
+          ' \
+        | sort -V
+); do
+    grep -q $latest <(perlbrew list) || (
+        echo perlbrew install perl-$latest
+    )
+done
