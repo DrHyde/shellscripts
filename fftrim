@@ -4,6 +4,8 @@ set -euo pipefail
 
 _help() {
     echo "Usage: $(basename "$0") --from <hh:mm:ss> --to <hh:mm:ss> --input <input_file>"
+    echo
+    echo "Keeps stuff between --from and --to, discarding the test"
 }
 
 from=""
