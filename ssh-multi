@@ -34,16 +34,15 @@ if [ ${#hosts[@]} -eq 0 ]; then
 fi
 
 for server in "${hosts[@]}"; do
-    if ping -c 1 "$server" >/dev/null 2>&1; then
+    # mDNS is unreliable and sometimes needs a kick before anything else tries to use it
+    dig "$server" @224.0.0.251 -p 5353 |grep -i "^$server" >/dev/null
+
         if [ -n "$command" ]; then
-            osascript -e "tell application \"iTerm\" to tell current window to create tab with default profile" \
-                      -e "tell application \"iTerm\" to tell current session of current window to write text \"ssh $server '$command';exit\""
+        osascript -e "tell application \"iTerm\" to tell current window to create tab with default profile" \
+                  -e "tell application \"iTerm\" to tell current session of current window to write text \"ssh $server '$command';exit\""
         else
-            osascript -e "tell application \"iTerm\" to tell current window to create tab with default profile" \
-                      -e "tell application \"iTerm\" to tell current session of current window to write text \"ssh $server;exit\""
+        osascript -e "tell application \"iTerm\" to tell current window to create tab with default profile" \
+                  -e "tell application \"iTerm\" to tell current session of current window to write text \"ssh $server;exit\""
         fi
-    else
-        echo "What's $server?"
-    fi
 done
 
