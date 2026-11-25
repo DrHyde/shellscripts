@@ -2,6 +2,8 @@
 
 eval "$(cat $HOME/bin/lib/stdbashlib)"
 
+export PATH=/Applications/UTM.app/Contents/MacOS:$PATH
+
 main () (
     ps aux|grep UTM.app/Contents/MacOS/UTM > /dev/null 2>&1 || (
         echo Need to start UTM
@@ -63,7 +65,7 @@ backup () (
     if [ -z "$started" ] && [ -z "$up" ]; then
         echo Backing up
         cd "/Volumes/VaultBackup/snapshots/daily.0/UTM VMs" && \
-        rsync -Pavessh --delete --exclude UTM?storage?dir ~/Library/Containers/com.utmapp.UTM/Data/Documents/ .
+        rsync -Pav --delete --exclude UTM?storage?dir ~/Library/Containers/com.utmapp.UTM/Data/Documents/ .
     else
         echo Can\'t backup, some machines are still running:
         (
