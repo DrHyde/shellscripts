@@ -32,7 +32,7 @@ for file in "$@"; do
         # for files that contain ISO-Latin-1 in metadata
         export LANG=C
 
-        echo -n $(ffmpeg -i "$file" 2>&1 | sed -n "s/.*, \(.*\) tbr.*/\1/p") && (
+        echo -n $(ffmpeg -i "$file" 2>&1 | sed -n "s/.*, \(.*\) tbr.*/\1/p"|head -1) && (
             if [ $# -ne 1 ]; then
                 echo -n : $file
             fi
