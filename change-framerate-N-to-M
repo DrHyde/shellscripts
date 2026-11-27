@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+i_am="$(basename "$(which "$0")")"
+
+FROM=${i_am%%-*}
+TO=${i_am##*-}
+
 CPULIMIT=500
 
 if [ "$1" == "--cpulimit" ]; then
@@ -9,15 +14,15 @@ if [ "$1" == "--cpulimit" ]; then
 fi
 
 TO_PROCESS=()
-TEMPDIR=50-2-25.temp.$$
+TEMPDIR=$FROM-2-$TO.temp.$$
 mkdir $TEMPDIR
 
 echo Checking files
 for file in "$@"; do
-    if [[ $( ffverify -q "$file" && fps "$file" ) -ne 50 ]]; then
-        echo "... $file isn't well-formed 50fps, ignoring"
+    if [[ $( ffverify -q "$file" && fps "$file" ) -ne $FROM ]]; then
+        echo "... $file isn't well-formed ${FROM}fps, ignoring"
     else
-        echo "... $file is 50fps"
+        echo "... $file is ${FROM}fps"
         TO_PROCESS+=("$file")
     fi
 done
@@ -27,7 +32,7 @@ rotator &
 for i in ${!TO_PROCESS[@]}; do
     FILE=${TO_PROCESS[$i]}
     TEMP_FILE="$TEMPDIR/$(basename "$FILE")"
-    cpulimit -l $CPULIMIT ffmpeg -y -hide_banner -loglevel error -i "$FILE" -scodec copy -filter:v fps=25 "$TEMP_FILE" || exit 1
+    cpulimit -l $CPULIMIT ffmpeg -y -hide_banner -loglevel error -i "$FILE" -scodec copy -filter:v fps=$TO "$TEMP_FILE" || exit 1
     touch -r "$FILE" "$TEMP_FILE" && \
     mv "$TEMP_FILE" "$FILE"
 done
