@@ -39,7 +39,7 @@ for server in "${hosts[@]}"; do
 
         if [ -n "$command" ]; then
         osascript -e "tell application \"iTerm\" to tell current window to create tab with default profile" \
-                  -e "tell application \"iTerm\" to tell current session of current window to write text \"ssh $server '$command';exit\""
+                  -e "tell application \"iTerm\" to tell current session of current window to write text \"ssh -t $server '$command';exit\""
         else
         osascript -e "tell application \"iTerm\" to tell current window to create tab with default profile" \
                   -e "tell application \"iTerm\" to tell current session of current window to write text \"ssh $server;exit\""
