@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-export PATH=$PATH:/usr/local/bin
+export PATH=$PATH:/opt/homebrew/bin
 
 echo Recent PRs
 echo
