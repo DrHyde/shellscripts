@@ -1,4 +1,4 @@
-#!/usr/bin/env sh
+#!/usr/bin/env bash
 
 if [ -n "$2" ]; then
     (
@@ -24,7 +24,8 @@ elif [ -n "$1" ]; then
     if [ "$1" = "@here" ]; then
         location=
     else
-        location="$1"
+        # location="$1"
+        location="${1// /+}"
     fi
 else
     location="Thornton+Heath"
