@@ -6,11 +6,11 @@ i_am="$(basename "$(which "$0")")"
 select_stream=""
 
 if [[ "$i_am" == "ffhasaudio" ]]; then
-    select_stream=a
+    select_stream=audio
 elif [[ "$i_am" == "ffhasvideo" ]]; then
-    select_stream=v
+    select_stream=video
 elif [[ "$i_am" == "ffhassubs" ]]; then
-    select_stream=s
+    select_stream=subtitles
 fi
 
 if [[ "$select_stream" == "" ]]; then
@@ -23,4 +23,23 @@ if [[ "$select_stream" == "" ]]; then
     exit 1
 fi
 
-ffprobe -show_streams -select_streams $select_stream -loglevel error -i "$1"|grep -q .
+grep -q $select_stream <(
+    # this will output something like "C,N" where C is the codec type and  N is
+    # 1 if the stream is an "attached_pic", 0 otherwise, so we can filter out
+    # "video" streams that are just cover art
+    ffprobe -v error \
+        -show_entries stream=codec_type:stream_disposition=attached_pic \
+        -of csv=p=0 "$1" |
+    awk -F, '
+        $1 == "audio"                { a = 1 }
+        $1 == "video" && $2 == 0     { v = 1 }
+        $1 == "subtitle"             { s = 1 }
+        END {
+            if (a && v)   print "audio/video"
+             else if (a)  print "audio"
+             else if (v)  print "silent video"
+             else         print "unknown"
+            if (v && s)   print "with subtitles"
+        }
+    '
+)
