@@ -1,8 +1,34 @@
 #!/usr/bin/env bash
 
+formatter="-sexagesimal"
+if [[ "$1" == "-s" ]]; then
+    shift
+    formatter=
+elif [[ "$1" == "-h" ]]; then
+    echo
+    echo ffduration [-s] list of media files
+    echo
+    echo Show the duration of one or more media files
+    echo
+    echo "-s    show duration in seconds, otherwise hh:mm:ss"
+    echo
+    exit 0
+elif [[ -z $1 ]]; then
+    "$0" -h > /dev/stderr
+    exit 1
+fi
+
 for file in "$@"; do
+    if [[ ! -f "$file" ]]; then
+        (
+            echo Not a file: "$file"
+            "$0" -h
+        ) > /dev/stderr
+        exit 1
+    fi
+
     (
-        DURATION="$(ffprobe -i "$file" -show_entries format=duration -v quiet -of csv="p=0" -sexagesimal | sed 's/\.[[:digit:]]*//')"
+        DURATION="$(ffprobe -i "$file" -show_entries format=duration -v quiet -of csv="p=0" $formatter | sed 's/\.[[:digit:]]*//')"
 
         echo -n $DURATION && (
             if [ $# -ne 1 ]; then
