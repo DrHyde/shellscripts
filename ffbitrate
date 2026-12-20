@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+for file in "$@"; do
+    [[ -f "$file" ]] || exit 1
+    ffhasaudio "$file" || ffhasvideo "$file" || exit 1
+
+    echo -n $((
+        8 *
+        $(stat -f %z "$file") /
+        $(ffduration -s "$file")
+    ))
+    if [ $# -ne 1 ]; then
+        echo -n : $file
+    fi
+    echo
+done
