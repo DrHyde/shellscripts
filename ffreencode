@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+_help() {
+    echo "Usage: $(basename "$0") --input <file> --output <file> --bitrate <rate> --stream {audio,video}"
+    echo
+    echo "Copy a media file from the input to the output, re-encoding"
+    echo "the specified stream to have the desired bit-rate. If the"
+    echo "filenames are the same then an intermediate temp file is used."
+    echo
+    echo "MP3 and AAC audio streams are re-encoded in the same type, other"
+    echo "audio streams are re-encoded as AAC."
+}
+
+_error() {
+    (
+        echo "$1"
+        echo
+        _help
+    ) > /dev/stderr
+    exit 1
+}
+
+input=""
+output=""
+bitrate=""
+stream=""
+
+while [ "${1:-}" != '' ]; do
+    case "$1" in
+      '-i' | '--input')
+        shift
+        input=$1
+        ;;
+      '-o' | '--output')
+        shift
+        output=$1
+        ;;
+      '-b' | '--bitrate')
+        shift
+        bitrate=$1
+        ;;
+      '-s' | '--stream')
+        shift
+        stream=$1
+        ;;
+      '-h' | '--help')
+        echo "$(_help)"
+        exit 0
+        ;;
+    esac
+    shift
+done
+
+if [ -z "$input" ] || [ -z "$output" ] || [ -z "$bitrate" ] || [ -z "$stream" ]; then
+    _error "All arguments are compulsory"
+elif [ ! -f "$input" ]; then
+    _error "Input must be a file"
+elif [ "$stream" != "audio" ] && [ "$stream" != "video" ]; then
+    _error "Stream must be either 'audio' or 'video'"
+elif ! ffhas$stream "$input"; then
+    _error "Input doesn't have a $stream component"
+fi
+
+moveto=""
+if [ "$input" == "$output" ]; then
+    moveto="$output"
+    tempdir=ffreencode.temp.$$
+    mkdir $tempdir
+    output="$tempdir/$(basename "$moveto")"
+fi
+
+codecs=()
+while IFS= read -r line; do
+    codecs+=("$line")
+done < <(ffprobe -v error -select_streams ${stream:0:1} -show_entries stream=codec_name -of csv=p=0 "$input")
+
+audio_args=()
+if [ $stream == "audio" ]; then
+    for i in "${!codecs[@]}"; do
+        case "${codecs[$i]}" in
+            mp3)  encoder=libmp3lame ;;   # keep mp3 streams as mp3
+            *)    encoder=aac ;;          # for everything else there's ... AAC
+        esac
+        audio_args+=("-c:a:$i" "$encoder" "-b:a:$i" "$bitrate")
+    done
+else
+    _error "Video not yet supported"
+fi
+
+ffmpeg -v error -stats -i "$input" \
+    -map 0 -map_metadata 0 -map_chapters 0 \
+    -c copy "${audio_args[@]}" \
+    "$output"
+
+if [ ! -z "$moveto" ]; then
+    touch -r "$moveto" "$output"
+    mv "$output" "$moveto"
+    rmdir $tempdir
+fi
