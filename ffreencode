@@ -10,7 +10,9 @@ _help() {
     echo "filenames are the same then an intermediate temp file is used."
     echo
     echo "MP3 and AAC audio streams are re-encoded in the same type, other"
-    echo "audio streams are re-encoded as AAC."
+    echo "audio streams are re-encoded as AAC. H264, HEVC, VP8, VP9, AV1"
+    echo "and MPEG4 video streams are re-encoded in the same type, other"
+    echo "video streams are re-encoded as H264."
 }
 
 _error() {
@@ -72,26 +74,32 @@ if [ "$input" == "$output" ]; then
 fi
 
 codecs=()
-while IFS= read -r line; do
-    codecs+=("$line")
-done < <(ffprobe -v error -select_streams ${stream:0:1} -show_entries stream=codec_name -of csv=p=0 "$input")
+covers=()
+while IFS=, read -r codec cover; do
+    codecs+=("$codec")
+    covers+=("$cover") # whether this is cover art or not - only relevant when looking for video streams
+done < <(ffprobe -v error -select_streams ${stream:0:1} -show_entries stream=codec_name:stream_disposition=attached_pic -of csv=p=0 "$input")
 
-audio_args=()
-if [ $stream == "audio" ]; then
-    for i in "${!codecs[@]}"; do
-        case "${codecs[$i]}" in
-            mp3)  encoder=libmp3lame ;;   # keep mp3 streams as mp3
-            *)    encoder=aac ;;          # for everything else there's ... AAC
-        esac
-        audio_args+=("-c:a:$i" "$encoder" "-b:a:$i" "$bitrate")
-    done
-else
-    _error "Video not yet supported"
-fi
+reencode_args=()
+for i in "${!codecs[@]}"; do
+    [[ "${covers[$i]}" == "1" ]] && continue # ignore cover-art "streams"
+
+    case "$stream:${codecs[$i]}" in
+        audio:mp3)    encoder=libmp3lame ;;   # keep mp3 streams as mp3
+        audio:*)      encoder=aac ;;          # for all other audio, fall back to AAC
+        video:hevc)   encoder=libx265 ;;
+        video:vp9)    encoder=libvpx-vp9 ;;
+        video:vp8)    encoder=libvpx ;;
+        video:av1)    encoder=libsvtav1 ;;
+        video:mpeg4)  encoder=mpeg4 ;;
+        video:*)      encoder=libx264 ;;    # fall back to h264
+    esac
+    reencode_args+=("-c:${stream:0:1}:$i" "$encoder" "-b:${stream:0:1}:$i" "$bitrate")
+done
 
 ffmpeg -v error -stats -i "$input" \
     -map 0 -map_metadata 0 -map_chapters 0 \
-    -c copy "${audio_args[@]}" \
+    -c copy "${reencode_args[@]}" \
     "$output"
 
 if [ ! -z "$moveto" ]; then
