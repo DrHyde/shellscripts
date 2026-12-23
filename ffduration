@@ -1,23 +1,65 @@
 #!/usr/bin/env bash
 
 formatter="-sexagesimal"
-if [[ "$1" == "-s" ]]; then
-    shift
-    formatter=
-elif [[ "$1" == "-h" ]]; then
-    echo
-    echo ffduration [-s] list of media files
-    echo
-    echo Show the duration of one or more media files
-    echo
-    echo "-s    show duration in seconds, otherwise hh:mm:ss"
-    echo
-    exit 0
-elif [[ -z $1 ]]; then
-    "$0" -h > /dev/stderr
+nonames=0
+showtotal=0
+showonlytotal=0
+while [[ "${1:0:1}" == "-" ]]; do
+    if [[ "$1" == "-s" ]]; then
+        shift
+        formatter=""
+    elif [[ "$1" == "-n" ]]; then
+        shift
+        nonames=1
+    elif [[ "$1" == "-t" ]]; then
+        shift
+        showtotal=1
+    elif [[ "$1" == "-T" ]]; then
+        shift
+        showtotal=1
+        nonames=1
+        formatter=""
+        showonlytotal=1
+    elif [[ "$1" == "-h" ]]; then
+        echo
+        echo ffduration [-s] list of media files
+        echo
+        echo Show the duration of one or more media files
+        echo
+        echo "-s    show duration in seconds, otherwise sexagesimal (hh:mm:ss)"
+        echo "-n    suppress filenames when showing durations for multiple files"
+        echo "-t    show the total duration (only when not using sexagesimal)"
+        echo "-T    show only the total duration (implies -s, -n and -t)"
+        echo
+        echo "Note that filenames are only shown when working on more than one file."
+        echo
+        exit 0
+    elif [[ -z $1 ]]; then
+        "$0" -h > /dev/stderr
+        exit 1
+    elif [[ "$1" == "--" ]]; then
+        shift
+        break
+    fi
+done
+
+if [[ "$showtotal" == 1 && "$formatter" == "-sexagesimal" ]]; then
+    (
+        echo Can\'t use -t with sexagesimal output
+        "$0" -h
+    ) > /dev/stderr
     exit 1
 fi
 
+if [[ $# == 0 ]]; then
+    (
+        echo Must supply at least one filename
+        "$0" -h
+    ) > /dev/stderr
+    exit 1
+fi
+
+total=0
 for file in "$@"; do
     if [[ ! -f "$file" ]]; then
         (
@@ -27,14 +69,32 @@ for file in "$@"; do
         exit 1
     fi
 
-    (
-        DURATION="$(ffprobe -i "$file" -show_entries format=duration -v quiet -of csv="p=0" $formatter | sed 's/\.[[:digit:]]*//')"
+    DURATION="$(ffprobe -i "$file" -show_entries format=duration -v quiet -of csv="p=0" $formatter | sed 's/\.[[:digit:]]*//')"
+    if [[ "$DURATION" == "" ]]; then
+        (
+            echo No duration, not a media file? "$file"
+            "$0" -h
+        ) > /dev/stderr
+        exit 1
+    fi
 
-        echo -n $DURATION && (
-            if [ $# -ne 1 ]; then
-                echo -n : $file
-            fi
-        ) &&
+    if [[ $showonlytotal == 0 ]]; then
+        echo -n $DURATION
+        if [[ $nonames == 0 && $# != 1 ]]; then
+            echo -n : $file
+        fi
         echo
-    ) || echo 0
+    fi
+
+    if [[ "$formatter" == "" ]]; then
+        ((total += DURATION))
+    fi
 done
+
+if [[ $showtotal == 1 ]]; then
+    echo -n $total
+    if [[ $nonames == 0 ]]; then
+        echo -n ": total"
+    fi
+    echo
+fi
